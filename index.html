@@ -256,6 +256,9 @@ function lastFor(name,beforeId){
   for(let i=g.length-1;i>=0;i--){const e=(g[i].ex||[]).find(x=>x.name===name&&x.sets&&x.sets.length);if(e)return{...e,date:g[i].date}}
   return null;
 }
+const prevW=(lf,j)=>lf&&lf.sets.length?(lf.sets[j]||lf.sets[lf.sets.length-1]).w??'':'';
+const setsTxt=sets=>sets.every(s=>(s.w||0)===(sets[0].w||0))?`${fmt(sets[0].w||0)} kg × ${sets.map(s=>s.r).join(' · ')}`:sets.map(s=>`${fmt(s.w||0)} kg × ${s.r}`).join(' · ');
+const hasReps=d=>!!d&&d.kind==='gym'&&d.ex.some(e=>e.sets.some(s=>num(s.r))||num(e.d.r));
 function suggest(){
   const t=today(),st=weekState(monday(t)),lg=lastGym();
   const gap=lg?diff(lg.date,t):99,ok=gap>=2;
@@ -351,12 +354,12 @@ function vProg(){
   // gym trends
   const by={};
   all().filter(l=>l.kind==='gym').forEach(l=>(l.ex||[]).forEach(e=>{if(!e.sets||!e.sets.length)return;
-    const g=e.opt?'O':l.session;(by[e.name]=by[e.name]||{g,rows:[]}).rows.push({date:l.date,w:e.sets[0].w,reps:e.sets.map(x=>x.r),earned:e.earned,s:bestE1(e.sets),deload:l.deload})}));
+    const g=e.opt?'O':l.session;(by[e.name]=by[e.name]||{g,rows:[]}).rows.push({date:l.date,w:Math.max(...e.sets.map(x=>x.w||0)),txt:setsTxt(e.sets),earned:e.earned,s:bestE1(e.sets),deload:l.deload})}));
   const order=[...EX.A.map(e=>e.name),...EX.B.map(e=>e.name),...Object.values(OPTX).map(o=>o.name)];
   const names=Object.keys(by).sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99));
   const info=n=>{const r=by[n].rows.filter(x=>!x.deload);const rr=r.length?r:by[n].rows;const last=rr[rr.length-1],first=rr[0];return{n,last,first,rows:rr,p:pct(first.s,last.s),kg:(last.w||0)-(first.w||0)}};
   const I=names.map(info);
-  const row=x=>`<div class="trend"><div><h3>${esc(x.n)}</h3><p class="mute">Nu ${fmt(x.last.w||0)} kg × ${esc(x.last.reps.join(' · '))}</p><p class="mute">${x.rows.length>1?`<b style="color:var(--ink)">${kgs(x.kg)}</b> sinds ${nice(x.first.date)} (toen ${fmt(x.first.w||0)} kg)`:'Eerste meting'}</p>${x.last.earned?'<span class="up">Volgende keer zwaarder</span>':''}</div>${spark(x.rows.map(r=>r.s))}</div>`;
+  const row=x=>`<div class="trend"><div><h3>${esc(x.n)}</h3><p class="mute">Nu ${esc(x.last.txt)}</p><p class="mute">${x.rows.length>1?`<b style="color:var(--ink)">${kgs(x.kg)}</b> sinds ${nice(x.first.date)} (toen ${fmt(x.first.w||0)} kg)`:'Eerste meting'}</p>${x.last.earned?'<span class="up">Volgende keer zwaarder</span>':''}</div>${spark(x.rows.map(r=>r.s))}</div>`;
   const grp=(g,title)=>{const L=I.filter(x=>by[x.n].g===g);if(!L.length)return'';const up=L.filter(x=>x.last.earned).length;const tot=L.reduce((a,x)=>a+x.kg,0);
     return `<details class="grp"><summary><span><b>${title}</b><br><span class="mute">${L.length} ${L.length===1?'oefening':'oefeningen'} · samen ${kgs(tot)} erbij${up?` · <span class="up">${up} mag zwaarder</span>`:''}</span></span><span class="chev" aria-hidden="true">›</span></summary>${L.map(row).join('')}</details>`};
   const ups=I.filter(x=>x.last.earned);
@@ -417,14 +420,13 @@ function newGym(s,date){
   return{kind:'gym',session:s,date,energy:null,deload,opt:[],ex:EX[s].map(e=>{
     const n=deload?Math.max(1,Math.ceil(e.n/2)):e.n;
     const lf=lastFor(e.name);
-    const w0=lf&&lf.sets[0]?lf.sets[0].w:'';
     return{code:e.code,base:e.name,name:e.name,alts:e.alts,rest:e.rest,low:e.low,top:e.top,per:e.per||'',n,drop:e.drop&&!deload,canDrop:e.drop,skip:false,open:false,
-      sets:Array.from({length:n},()=>({w:w0??'',r:''})),d:{w:lf&&lf.drop?lf.drop.w:'',r:''}}})};
+      sets:Array.from({length:n},(_,j)=>({w:prevW(lf,j),r:''})),d:{w:lf&&lf.drop?lf.drop.w:'',r:''}}})};
 }
 function tgt(e){return`${e.n} × ${e.low}–${e.top}${e.per}${e.drop?' + drop':''}`}
 function exCard(e,i){
   const lf=lastFor(e.name);
-  const last=lf?`Vorige keer (${nice(lf.date)}): ${fmt(lf.sets[0].w||0)} kg × ${lf.sets.map(s=>s.r).join(' · ')}${lf.drop?` · drop ${fmt(lf.drop.w||0)} × ${lf.drop.r}`:''}`:'Eerste keer: kies een gewicht waarbij je nog 1–2 herhalingen over hebt.';
+  const last=lf?`Vorige keer (${nice(lf.date)}): ${setsTxt(lf.sets)}${lf.drop?` · drop ${fmt(lf.drop.w||0)} kg × ${lf.drop.r}`:''}`:'Eerste keer: kies een gewicht waarbij je nog 1–2 herhalingen over hebt.';
   const rows=e.skip?'':e.sets.map((s,j)=>`<span class="n">Set ${j+1}</span><input inputmode="decimal" placeholder="kg" value="${esc(s.w)}" data-i="${i}" data-j="${j}" data-f="w" aria-label="Set ${j+1} kilo"><input inputmode="numeric" placeholder="${lf&&lf.sets[j]?lf.sets[j].r+' herh.':'herh.'}" value="${esc(s.r)}" data-i="${i}" data-j="${j}" data-f="r" aria-label="Set ${j+1} herhalingen">`).join('')+(e.drop?`<span class="n d">Drop</span><input inputmode="decimal" placeholder="${e.sets[0]&&num(e.sets[0].w)?fmt(Math.round(num(e.sets[0].w)*0.75))+' kg':'kg'}" value="${esc(e.d.w)}" data-i="${i}" data-j="d" data-f="w" aria-label="Drop kilo"><input inputmode="numeric" placeholder="herh." value="${esc(e.d.r)}" data-i="${i}" data-j="d" data-f="r" aria-label="Drop herhalingen">`:'');
   const alts=[...new Set([e.base,...(e.alts||[])])].filter(a=>a!==e.name);
   return `<div class="ex ${e.skip?'skip':''}" id="ex${i}">
@@ -594,6 +596,7 @@ function timerAct(a,i){
 function open(kind,arg){
   const t=today();
   const saved=lsGet(DR);
+  if(kind==='gym'&&hasReps(saved)&&saved.session!==arg){arg=saved.session;toast('Sla eerst je Gym '+arg+' op of annuleer hem')}
   if(kind==='gym'){draft=saved&&saved.kind==='gym'&&saved.session===arg?saved:newGym(arg,t)}
   else if(kind==='run'){const w=weekNo(t);draft={kind:'run',date:t,type:arg||'rustig',min:arg==='interval'||arg==='5k'?'':runTarget(w),km:'',feel:null}}
   else if(kind==='mob'){const bw=blockWeek(weekNo(t)),st=weekState(monday(t));draft={kind:'mob',date:t,done:[],sec:0,test:(bw===4||bw===8)&&!st.mobs.some(m=>m.test)?{reach:null,squat:null}:null}}
@@ -627,7 +630,7 @@ document.addEventListener('click',ev=>{
     open(a,x);return;
   }
   if(b.dataset.del){const id=b.dataset.del;if(sureDel===id){remove(id);sureDel=null;toast('Verwijderd')}else sureDel=id;render();return}
-  if(b.hasAttribute('data-close')){close();return}
+  if(b.hasAttribute('data-close')){if(hasReps(draft)&&!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Zeker? Tik nog eens';toast('Je ingevulde sets worden niet opgeslagen');return}close();return}
   if(b.hasAttribute('data-save')){draft.kind==='gym'?saveGym():saveOther();return}
   if(!draft)return;
   const i=+b.dataset.i,e=draft.ex?draft.ex[i]:null,g=b.dataset.g;
@@ -636,8 +639,8 @@ document.addEventListener('click',ev=>{
     else if(g==='half')draft.ex.forEach(x=>{const n=Math.max(1,Math.ceil(x.sets.length/2));x.sets=x.sets.slice(0,n);x.n=n});
     else if(g==='opt'){const v=b.dataset.v;
       if(draft.opt.includes(v)){draft.opt=draft.opt.filter(o=>o!==v);draft.ex=draft.ex.filter(x=>x.optKey!==v)}
-      else{draft.opt=[...draft.opt,v];const o=OPTX[v];const lf=lastFor(o.name);const w0=lf&&lf.sets[0]?lf.sets[0].w:'';
-        draft.ex.push({code:'Opt',opt:true,optKey:v,base:o.name,name:o.name,alts:o.alts,rest:'',low:o.low,top:o.top,per:'',n:2,drop:false,canDrop:false,skip:false,open:false,sets:[{w:w0,r:''},{w:w0,r:''}],d:{w:'',r:''}})}}
+      else{draft.opt=[...draft.opt,v];const o=OPTX[v];const lf=lastFor(o.name);
+        draft.ex.push({code:'Opt',opt:true,optKey:v,base:o.name,name:o.name,alts:o.alts,rest:'',low:o.low,top:o.top,per:'',n:2,drop:false,canDrop:false,skip:false,open:false,sets:[{w:prevW(lf,0),r:''},{w:prevW(lf,1),r:''}],d:{w:'',r:''}})}}
     else if(g==='less'){if(e.sets.length>1){e.sets.pop();e.n=e.sets.length}else if(e.drop){e.drop=false}}
     else if(g==='more'){if(e.sets.length<5){const l=e.sets[e.sets.length-1];e.sets.push({w:l?l.w:'',r:''});e.n=e.sets.length}}
     else if(g==='drop')e.drop=!e.drop;
@@ -645,7 +648,7 @@ document.addEventListener('click',ev=>{
     else if(g==='unskip')e.skip=false;
     else if(g==='swapo')e.open=!e.open;
     else if(g==='same'){const lf=lastFor(e.name);if(lf){e.sets=e.sets.map((s,j)=>{const p=lf.sets[j]||lf.sets[lf.sets.length-1];return{w:p.w,r:p.r}});if(lf.drop&&e.drop)e.d={w:lf.drop.w,r:lf.drop.r}}}
-    else if(g==='swap'||g==='own'){const v=g==='own'?($('#own'+i).value||'').trim():b.dataset.v;if(!v)return;e.name=v;e.open=false;const lf=lastFor(v);e.sets=e.sets.map(()=>({w:lf&&lf.sets[0]?lf.sets[0].w:'',r:''}));e.d={w:'',r:''}}
+    else if(g==='swap'||g==='own'){const v=g==='own'?($('#own'+i).value||'').trim():b.dataset.v;if(!v)return;e.name=v;e.open=false;const lf=lastFor(v);e.sets=e.sets.map((_,j)=>({w:prevW(lf,j),r:''}));e.d={w:'',r:''}}
     draw();return;
   }
   if(b.dataset.r){draft[b.dataset.r]=b.dataset.r==='feel'?+b.dataset.v:b.dataset.v;if(b.dataset.r==='type'){draft.min=b.dataset.v==='rustig'?runTarget(weekNo(draft.date)):''}draw();return}
@@ -658,8 +661,8 @@ document.addEventListener('input',ev=>{
   if(el.dataset.top){draft[el.dataset.top]=el.value;if(draft.kind==='gym')lsSet(DR,draft);return}
   if(el.dataset.f){
     const e=draft.ex[+el.dataset.i],j=el.dataset.j,f=el.dataset.f;
-    if(j==='d')e.d[f]=el.value;else{e.sets[+j][f]=el.value;
-      if(f==='w'&&+j===0)e.sets.forEach((s,k)=>{if(k>0){s.w=el.value;const o=document.querySelector(`input[data-i="${el.dataset.i}"][data-j="${k}"][data-f="w"]`);if(o)o.value=el.value}});
+    if(j==='d')e.d[f]=el.value;else{const old=e.sets[+j][f];e.sets[+j][f]=el.value;
+      if(f==='w'&&+j===0)e.sets.forEach((s,k)=>{if(k>0&&!num(s.r)&&String(s.w)===String(old)){s.w=el.value;const o=document.querySelector(`input[data-i="${el.dataset.i}"][data-j="${k}"][data-f="w"]`);if(o)o.value=el.value}});
     }
     lsSet(DR,draft);
   }
@@ -667,7 +670,7 @@ document.addEventListener('input',ev=>{
 
 render();
 if(window.IS_PWA){mode='local';try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});status()}else connect();
+  if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&view==='week'&&!$('#sheet').classList.contains('open'))location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}status()}else connect();
 }
 </script>
 </body>
