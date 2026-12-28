@@ -157,14 +157,14 @@ A:[
 {code:'1',name:'Incline dumbbell press',low:8,top:10,n:2,drop:true,rest:'30 s doorway chest stretch',alts:['Incline machine press','Incline smith press','Flat dumbbell press']},
 {code:'2',name:'Cable row',low:8,top:10,n:2,drop:true,rest:'',alts:['Chest-supported row','Machine row','Eenarmige dumbbell row']},
 {code:'3',name:'Lateral raise',low:8,top:10,n:2,drop:true,rest:'',alts:['Cable lateral raise','Machine lateral raise']},
-{code:'4',name:'Bulgarian split squat',low:8,top:10,n:3,drop:false,per:' per been',rest:'30 s heupflexor-stretch per kant',alts:['Leg press','Goblet squat','Hack squat','Walking lunges']},
+{code:'4',name:'Bulgarian split squat',low:6,top:8,n:3,drop:false,per:' per been',rest:'30 s heupflexor-stretch per kant',alts:['Leg press','Goblet squat','Hack squat','Walking lunges']},
 {code:'5',name:'Leg extension',low:8,top:10,n:2,drop:false,rest:'',alts:['Goblet squat','Leg press']}],
 B:[
 {code:'1',name:'Flat dumbbell press',low:8,top:10,n:2,drop:true,rest:'',alts:['Chest press machine','Smith bench press','Push-ups']},
 {code:'2',name:'Lat pulldown',low:8,top:10,n:2,drop:true,rest:'30 s hangen aan de stang',alts:['Assisted pull-up','Eenarmige cable pulldown','Machine row']},
 {code:'3',name:'Shoulder press',low:8,top:10,n:2,drop:true,rest:'30 s thoracic open book per kant',alts:['Machine shoulder press','Arnold press','Landmine press']},
 {code:'4',name:'Leg curl',low:8,top:10,n:3,drop:false,rest:'30 s hamstring-stretch per kant',alts:['Seated leg curl','Lying leg curl','Nordic curl']},
-{code:'5',name:'Hip thrust',low:8,top:10,n:3,drop:false,rest:'30 s 90/90 lift-ups',alts:['Glute bridge machine','Smith hip thrust','Cable pull-through']}]};
+{code:'5',name:'Hip thrust',low:6,top:8,n:3,drop:false,rest:'30 s 90/90 lift-ups',alts:['Glute bridge machine','Smith hip thrust','Cable pull-through']}]};
 const OPT={A:['Triceps','Buik'],B:['Biceps','Hip abduction','Buik']};
 const OPTX={Triceps:{name:'Triceps cable pushdown',low:8,top:10,alts:['Overhead triceps extension','Dips','Triceps machine']},
 Biceps:{name:'Dumbbell curl',low:8,top:10,alts:['Cable curl','Hammer curl','Biceps machine']},
@@ -429,7 +429,7 @@ function exCard(e,i){
   const alts=[...new Set([e.base,...(e.alts||[])])].filter(a=>a!==e.name);
   return `<div class="ex ${e.skip?'skip':''}" id="ex${i}">
    <div class="exh"><span class="code">${e.opt?'Opt':esc(e.code)}</span><div class="t"><h3>${esc(e.name)}</h3><span class="tgt">${esc(tgt(e))}${e.name!==e.base?' · vervangt '+esc(e.base):''}</span></div></div>
-   ${e.skip?'<p class="last">Overgeslagen vandaag.</p>':`<p class="last">${esc(last)}${lf&&lf.earned&&e.name===lf.name?'<span class="heavier">Zwaarder! Vorige keer alle sets op '+e.top+'. Pak de volgende stap.</span>':''}</p>`}
+   ${e.skip?'<p class="last">Overgeslagen vandaag.</p>':`<p class="last">${esc(last)}${lf&&lf.earned&&e.name===lf.name?'<span class="heavier">Zwaarder! Vorige keer alle sets op '+(lf.top||e.top)+'. Pak de volgende stap.</span>':''}</p>`}
    ${rows?`<div class="sets"><span></span><span class="h">kg</span><span class="h">herhalingen</span>${rows}</div>`:''}
    ${!e.skip&&e.rest?`<p class="rest">In de rust: ${esc(e.rest)}</p>`:''}
    <div class="tools">
