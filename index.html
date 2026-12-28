@@ -33,6 +33,7 @@ p{margin:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:44px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%}
 .mute{color:var(--mute);font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
 .top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
@@ -148,6 +149,7 @@ nav button.on{color:var(--acc)}
 <script>
 {
 const START='2026-12-21';
+const VERSIE='3 (28 dec 2026)';
 const LS='tim-train-v1',DR='tim-train-draft-v1';
 const DAYS=['zo','ma','di','wo','do','vr','za'];
 const DAYL=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
@@ -259,6 +261,15 @@ function lastFor(name,beforeId){
 const prevW=(lf,j)=>lf&&lf.sets.length?(lf.sets[j]||lf.sets[lf.sets.length-1]).w??'':'';
 const setsTxt=sets=>sets.every(s=>(s.w||0)===(sets[0].w||0))?`${fmt(sets[0].w||0)} kg × ${sets.map(s=>s.r).join(' · ')}`:sets.map(s=>`${fmt(s.w||0)} kg × ${s.r}`).join(' · ');
 const hasReps=d=>!!d&&d.kind==='gym'&&d.ex.some(e=>e.sets.some(s=>num(s.r))||num(e.d.r));
+// Een geopende sessie waar niets in is veranderd: mag opnieuw opgebouwd worden.
+const untouched=d=>!hasReps(d)&&!d.energy&&!d.opt.length&&d.ex.every(e=>{const b=EX[d.session].find(x=>x.name===e.base),lf=lastFor(e.name);
+  return b&&!e.skip&&e.name===e.base&&e.sets.length===(d.deload?Math.max(1,Math.ceil(b.n/2)):b.n)&&!!e.drop===(!!b.drop&&!d.deload)&&String(e.d.w??'')===String(lf&&lf.drop?lf.drop.w:'')&&e.sets.every((s,j)=>[prevW(lf,j),prevW(lf,0)].some(w=>String(w)===String(s.w??'')))});
+// Een bewaard concept kan van vóór een update zijn: neem het huidige herhalingsbereik over.
+function resume(d){
+  if(untouched(d))return newGym(d.session,today());
+  d.ex.forEach(e=>{const b=EX[d.session].find(x=>x.name===e.base)||Object.values(OPTX).find(x=>x.name===e.base);if(b){e.low=b.low;e.top=b.top}});
+  return d;
+}
 function suggest(){
   const t=today(),st=weekState(monday(t)),lg=lastGym();
   const gap=lg?diff(lg.date,t):99,ok=gap>=2;
@@ -304,7 +315,7 @@ function vWeek(){
     item(st.mobs[0],'Mobiliteit',st.mobs[0]?'Gedaan '+nice(st.mobs[0].date):'12 min thuis','mob')].join('');
   const alerts=[];
   const dr=lsGet(DR);
-  if(dr&&dr.kind==='gym')alerts.push(['Onafgemaakte Gym '+dr.session,'Je ingevulde sets staan nog klaar.','gym:'+dr.session]);
+  if(dr&&dr.kind==='gym'&&!untouched(dr))alerts.push(['Onafgemaakte Gym '+dr.session,'Je ingevulde sets staan nog klaar.','gym:'+dr.session]);
   if(bw===8)alerts.push(['Deloadweek','Helft van de sets, iets lichter. De app zet dit klaar.','']);
   if(bw===8&&!st.runs.some(r=>r.type==='5k'))alerts.push(['5 km-test deze week','Loop 5 km op gevoel snel en noteer je tijd.','run:5k']);
   if((bw===4||bw===8)&&!st.mobs.some(m=>m.test))alerts.push(['Mobiliteitstest deze week','Tenen reiken en deep squat, zit in je mobiliteitslog.','mob']);
@@ -411,7 +422,8 @@ function vHist(){
   return `<div class="top"><div><h1>Logboek</h1></div><span id="status" class="mute"></span></div>
   <section class="card">${L.length?L.map(l=>{const[a,b]=summary(l);return`<div class="hist"><div><b>${esc(a)}</b> <span class="mute">${nice(l.date)}</span><br><span class="mute">${esc(b)}</span></div><button class="del ${sureDel===l.id?'sure':''}" data-del="${esc(l.id)}">${sureDel===l.id?'Zeker? Tik nog eens':'Verwijder'}</button></div>`}).join(''):'<p class="mute">Nog niets gelogd.</p>'}</section>
   <section class="card"><h2>Back-up</h2><p class="mute">Kopieert al je logs als tekst, zodat je ze ergens kunt bewaren.</p><button class="btn" data-act="copy" style="margin-top:10px">Kopieer back-up</button>
-  <p class="lbl">Back-up terugzetten</p><p class="mute">Plak hier een gekopieerde back-up. Bestaande logs blijven staan.</p><textarea id="restore" rows="3" style="width:100%;font:inherit;font-size:16px;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink)"></textarea><button class="btn" data-act="restore" style="margin-top:8px">Zet terug</button></section>`;
+  <p class="lbl">Back-up terugzetten</p><p class="mute">Plak hier een gekopieerde back-up. Bestaande logs blijven staan.</p><textarea id="restore" rows="3" style="width:100%;font:inherit;font-size:16px;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink)"></textarea><button class="btn" data-act="restore" style="margin-top:8px">Zet terug</button></section>
+  <p class="mute" style="text-align:center">Versie ${VERSIE}</p>`;
 }
 
 /* ---------- gym sessie ---------- */
@@ -597,7 +609,7 @@ function open(kind,arg){
   const t=today();
   const saved=lsGet(DR);
   if(kind==='gym'&&hasReps(saved)&&saved.session!==arg){arg=saved.session;toast('Sla eerst je Gym '+arg+' op of annuleer hem')}
-  if(kind==='gym'){draft=saved&&saved.kind==='gym'&&saved.session===arg?saved:newGym(arg,t)}
+  if(kind==='gym'){draft=saved&&saved.kind==='gym'&&saved.session===arg?resume(saved):newGym(arg,t)}
   else if(kind==='run'){const w=weekNo(t);draft={kind:'run',date:t,type:arg||'rustig',min:arg==='interval'||arg==='5k'?'':runTarget(w),km:'',feel:null}}
   else if(kind==='mob'){const bw=blockWeek(weekNo(t)),st=weekState(monday(t));draft={kind:'mob',date:t,done:[],sec:0,test:(bw===4||bw===8)&&!st.mobs.some(m=>m.test)?{reach:null,squat:null}:null}}
   else if(kind==='box')draft={kind:'box',date:t,min:25,rounds:4};
@@ -670,7 +682,13 @@ document.addEventListener('input',ev=>{
 
 render();
 if(window.IS_PWA){mode='local';try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&view==='week'&&!$('#sheet').classList.contains('open'))location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}status()}else connect();
+  if('serviceWorker' in navigator){
+    const sw=navigator.serviceWorker,had=!!sw.controller;let stale=false;
+    const refresh=()=>{if(stale&&view==='week'&&!$('#sheet').classList.contains('open'))location.reload()};
+    sw.addEventListener('controllerchange',()=>{stale=had;refresh()});
+    sw.register('sw.js').then(reg=>document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refresh();reg.update().catch(()=>{})}})).catch(()=>{});
+  }
+  status()}else connect();
 }
 </script>
 </body>
